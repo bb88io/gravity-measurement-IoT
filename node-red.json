@@ -1,0 +1,353 @@
+[
+    {
+        "id": "fa7eb1613541536a",
+        "type": "tab",
+        "label": "Flow 1",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "c9e9e4ecad58f943",
+        "type": "function",
+        "z": "fa7eb1613541536a",
+        "name": "Extract Acceleration Value",
+        "func": "// The AI's response is an object in msg.payload\ntry {\n    // Check for valid AI response structure\n    if (!msg.payload || !msg.payload.candidates || !Array.isArray(msg.payload.candidates)) {\n        throw new Error(\"Invalid response structure: missing candidates array\");\n    }\n\n    const candidate = msg.payload.candidates[0];\n    const resultText = candidate.content.parts[0].text;\n    const numericResult = parseFloat(resultText.trim());\n\n    if (isNaN(numericResult)) {\n        throw new Error(`Invalid number received: \"${resultText.trim()}\"`);\n    }\n\n    // Retrieve the original document data from the message flow\n    const allDocuments = msg.allDocuments; // We need to pass this from the previous node\n    const latestDocId = msg.latestDocId;   // And this\n    const readings = allDocuments[latestDocId].fall_data;\n\n    // Create a new payload object with all the details\n    const newPayload = {\n        acceleration: numericResult.toFixed(2),\n        experimentId: latestDocId,\n        timestamp: new Date().toLocaleString(),\n        rawData: readings,\n    };\n\n    msg.payload = newPayload;\n    msg.documentId = latestDocId; // Add this line to pass the document ID\n    msg.acceleration = numericResult.toFixed(2); // Add this line to pass the acceleration value\n\n} catch (e) {\n    // If something goes wrong, pass an error message with details\n    msg.payload = { error: `Error parsing AI response: ${e.message}` };\n    node.error(\"Failed to extract acceleration value\", e);\n}\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 370,
+        "y": 340,
+        "wires": [
+            [
+                "e061c1ab049d4872",
+                "a709669c254667fb",
+                "ddbe91c2fa355cde"
+            ]
+        ]
+    },
+    {
+        "id": "012ae855445de6ec",
+        "type": "http request",
+        "z": "fa7eb1613541536a",
+        "name": "Call API",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 420,
+        "y": 260,
+        "wires": [
+            [
+                "edc0926713670610",
+                "c9e9e4ecad58f943"
+            ]
+        ]
+    },
+    {
+        "id": "881af53aa7490095",
+        "type": "function",
+        "z": "fa7eb1613541536a",
+        "name": "Call API Function",
+        "func": "// The payload is an object where keys are document IDs.\nconst allDocuments = msg.payload;\n\n// Get all the document IDs (the keys).\nconst docIds = Object.keys(allDocuments);\n\nif (docIds.length === 0) {\n  node.error(\"Payload is empty, no documents found.\", msg);\n  return null;\n}\n\n// Sort the IDs to find the most recent one.\n// A standard string sort works for the YYYYMMDD_HHMMSS format.\ndocIds.sort();\nconst latestDocId = docIds[docIds.length - 1];\n\n// Get the data from the most recent document.\nconst latestDocData = allDocuments[latestDocId];\n\nif (!latestDocData) {\n  node.error(`Could not find data for the latest document ID: ${latestDocId}`, msg);\n  return null;\n}\n\n// Now, get the fall_data array from that specific document.\nconst readings = latestDocData.fall_data;\n\n// Check if readings data exists and is an array.\nif (!readings || !Array.isArray(readings)) {\n  node.error(\"fall_data is missing or not an array in the latest document.\", msg);\n  return null; // Stop the flow\n}\n\n// Format the data into a simple string for the AI.\nlet dataString = \"Timestamp (ms), Distance (cm)\\\\n\";\nreadings.forEach(r => {\n  let time = r.time;\n  let dist = r.distance;\n  dataString += `${time}, ${dist}\\\\n`;\n});\n\n// Create the full prompt for the AI.\nmsg.payload = {\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": `\n        Analyze the following time-series data from a free-fall experiment. \n        The columns are Timestamp (ms) and Distance (cm).\n\n        Instructions:\n        1. Review the data for any obvious duplicates or invalid readings (like zero or negative distance) and ignore them in your calculation.\n        2. Using the physics formula for displacement s = ut + (1/2)at^2, where initial velocity 'u' is 0, calculate the acceleration 'a' (which represents gravity, g).\n        3. Before calculating, you must convert distance from cm to meters and time from ms to seconds. The final result for acceleration should be in m/s^2.\n        4. Perform a regression or best-fit calculation if possible to get the most accurate result from the data points.\n        5. Respond with ONLY the final numerical value for the calculated acceleration. Do not add units, text, or explanations. Just the number.\n\n        Data:\n        ${dataString}\n      `\n    }]\n  }]\n};\n\nmsg.url = \"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=AIzaSyAyXKGKFOf7cfn2psONLkjzIHQj3Pf4x5c\";\nmsg.headers = { \"Content-Type\": \"application/json\" };\n\n// Add these two lines to pass the original data to the next node.\nmsg.allDocuments = allDocuments;\nmsg.latestDocId = latestDocId;\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 180,
+        "wires": [
+            [
+                "012ae855445de6ec",
+                "919240bb3c518f05"
+            ]
+        ]
+    },
+    {
+        "id": "ddbe91c2fa355cde",
+        "type": "ui_text",
+        "z": "fa7eb1613541536a",
+        "group": "cbb037ca2fcd0c3e",
+        "order": 0,
+        "width": 0,
+        "height": 0,
+        "name": "Display Result",
+        "label": "Calculated Acceleration (g)",
+        "format": "{{payload.acceleration}} m/s²",
+        "layout": "row-center",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#000000",
+        "x": 620,
+        "y": 380,
+        "wires": []
+    },
+    {
+        "id": "2d97eca431d37dc9",
+        "type": "Firestore in",
+        "z": "fa7eb1613541536a",
+        "name": "Listen to collection",
+        "collection": "freeFallTests",
+        "group": false,
+        "document": "",
+        "realtime": true,
+        "query": [],
+        "admin": "9d135675ce3da850",
+        "snapHandler": "",
+        "eject": false,
+        "x": 390,
+        "y": 100,
+        "wires": [
+            [
+                "881af53aa7490095",
+                "e29f5640ea7d1496"
+            ]
+        ]
+    },
+    {
+        "id": "e29f5640ea7d1496",
+        "type": "debug",
+        "z": "fa7eb1613541536a",
+        "name": "debug 2",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 600,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "edc0926713670610",
+        "type": "debug",
+        "z": "fa7eb1613541536a",
+        "name": "debug 3",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 600,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "e061c1ab049d4872",
+        "type": "debug",
+        "z": "fa7eb1613541536a",
+        "name": "debug 5",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 600,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "2d5c40a51cf84357",
+        "type": "ui_table",
+        "z": "fa7eb1613541536a",
+        "group": "5dbcd3670ae56101",
+        "name": "Experiment Data Log",
+        "order": 0,
+        "width": 0,
+        "height": 0,
+        "columns": [
+            {
+                "field": "experimentId",
+                "title": "Document ID",
+                "width": "",
+                "align": "left",
+                "formatter": "plaintext",
+                "formatterParams": {
+                    "target": "_blank"
+                }
+            },
+            {
+                "field": "acceleration",
+                "title": "Acceleration Result",
+                "width": "",
+                "align": "left",
+                "formatter": "plaintext",
+                "formatterParams": {
+                    "target": "_blank"
+                }
+            }
+        ],
+        "outputs": 0,
+        "cts": false,
+        "x": 640,
+        "y": 460,
+        "wires": []
+    },
+    {
+        "id": "919240bb3c518f05",
+        "type": "debug",
+        "z": "fa7eb1613541536a",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 600,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "a709669c254667fb",
+        "type": "function",
+        "z": "fa7eb1613541536a",
+        "name": "Transform Function",
+        "func": "// Extract document ID and acceleration from the new payload object\nlet documentId = msg.payload.experimentId;\nlet acceleration = msg.payload.acceleration;\n\n// Check if data is missing and stop the flow if so\nif (!documentId || !acceleration) {\n    node.warn(\"Document ID or acceleration result not found in payload. Skipping log entry.\");\n    return null; // Stop the flow\n}\n\n// Format the document ID to be more readable\nlet formattedTimestamp = documentId;\nif (documentId.includes('_')) {\n    let parts = documentId.split('_');\n    if (parts.length === 2 && parts[0].length === 8 && parts[1].length === 6) {\n        let date = parts[0];\n        let time = parts[1];\n        formattedTimestamp = `${date.substring(0,4)}-${date.substring(4,6)}-${date.substring(6,8)} ${time.substring(0,2)}:${time.substring(2,4)}:${time.substring(4,6)}`;\n    }\n}\n\n// Create a new log entry as an object instead of an array\nlet newLogEntry = {\n    experimentId: formattedTimestamp,\n    acceleration: acceleration + \" m/s²\"\n};\n\n// Initialize or append to existing log\nif (!global.get(\"experimentLog\")) {\n    global.set(\"experimentLog\", []);\n}\n\nlet currentLog = global.get(\"experimentLog\");\ncurrentLog.unshift(newLogEntry); // Add newest to top\n\n// Keep only the last 20 entries\nif (currentLog.length > 20) {\n    currentLog = currentLog.slice(0, 20);\n    global.set(\"experimentLog\", currentLog);\n}\n\n// The ui-table node expects the payload to be the array of objects\nmsg.payload = currentLog;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 420,
+        "wires": [
+            [
+                "69bcbec56ad89b4a",
+                "2d5c40a51cf84357"
+            ]
+        ]
+    },
+    {
+        "id": "69bcbec56ad89b4a",
+        "type": "debug",
+        "z": "fa7eb1613541536a",
+        "name": "debug 4",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 600,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "6e280cbed316edf3",
+        "type": "ui_button",
+        "z": "fa7eb1613541536a",
+        "name": "",
+        "group": "5dbcd3670ae56101",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "passthru": false,
+        "label": "Clear Log",
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "payload": "true",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "x": 240,
+        "y": 500,
+        "wires": [
+            [
+                "b503b16071137cf8"
+            ]
+        ]
+    },
+    {
+        "id": "b503b16071137cf8",
+        "type": "function",
+        "z": "fa7eb1613541536a",
+        "name": "cell table log",
+        "func": "// Clear the global variable that holds the table data\nglobal.set(\"experimentLog\", []);\n// Send an empty array to the UI table to clear its display\nmsg.payload = [];\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 410,
+        "y": 500,
+        "wires": [
+            [
+                "2d5c40a51cf84357"
+            ]
+        ]
+    },
+    {
+        "id": "cbb037ca2fcd0c3e",
+        "type": "ui_group",
+        "name": "Result",
+        "tab": "15dd6802e892fd3f",
+        "order": 1,
+        "disp": true,
+        "width": 6,
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "9d135675ce3da850",
+        "type": "firebase admin",
+        "name": "freeFallTests"
+    },
+    {
+        "id": "5dbcd3670ae56101",
+        "type": "ui_group",
+        "name": "Table Log",
+        "tab": "15dd6802e892fd3f",
+        "order": 3,
+        "disp": true,
+        "width": "12",
+        "collapse": false,
+        "className": "msg.payload"
+    },
+    {
+        "id": "15dd6802e892fd3f",
+        "type": "ui_tab",
+        "name": "Home",
+        "icon": "dashboard",
+        "disabled": false,
+        "hidden": false
+    },
+    {
+        "id": "c824e7a95624e9f1",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-dashboard": "3.6.6",
+            "node-red-contrib-cloud-firestore": "3.2.0",
+            "node-red-node-ui-table": "0.4.5"
+        }
+    }
+]
