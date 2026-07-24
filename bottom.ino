@@ -3,14 +3,14 @@
 #include <WiFiClientSecure.h> 
 
 // Wi-Fi Credentials
-const char* ssid = "ddd";
-const char* password = "13501350";
+const char* ssid = "";
+const char* password = "";
 
 // HiveMQ MQTT Broker Credentials
-const char* mqtt_server = "75176208b0c5480fbb2aceafab2286f0.s1.eu.hivemq.cloud";
+const char* mqtt_server = "";
 const int mqtt_port = 8883;                         // Use 8883 for secure TLS connection
-const char* mqtt_user = "gravity";     
-const char* mqtt_pass = "Gravity981";   
+const char* mqtt_user = "";     
+const char* mqtt_pass = "";   
 //----------------------------------------------------//
 
 // MQTT Topic
