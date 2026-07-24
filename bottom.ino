@@ -2,7 +2,6 @@
 #include <PubSubClient.h>
 #include <WiFiClientSecure.h> 
 
-//-----------UPDATE YOUR CREDENTIALS BELOW-----------//
 // Wi-Fi Credentials
 const char* ssid = "ddd";
 const char* password = "13501350";
@@ -10,8 +9,8 @@ const char* password = "13501350";
 // HiveMQ MQTT Broker Credentials
 const char* mqtt_server = "75176208b0c5480fbb2aceafab2286f0.s1.eu.hivemq.cloud";
 const int mqtt_port = 8883;                         // Use 8883 for secure TLS connection
-const char* mqtt_user = "gravity";     // Your created username
-const char* mqtt_pass = "Gravity981";     // Your created password
+const char* mqtt_user = "gravity";     
+const char* mqtt_pass = "Gravity981";   
 //----------------------------------------------------//
 
 // MQTT Topic
@@ -26,7 +25,7 @@ int Dig_out = LOW;
 bool wasTriggered = false;
 
 // MQTT & Wi-Fi Client Objects
-WiFiClientSecure espClient; // <-- 2. USE WiFiClientSecure INSTEAD OF WiFiClient
+WiFiClientSecure espClient; 
 PubSubClient client(espClient);
 
 // Function to connect to Wi-Fi
